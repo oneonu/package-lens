@@ -36,3 +36,11 @@ class GuiTests(unittest.TestCase):
             finally:
                 server.shutdown()
                 thread.join()
+
+
+class OfflineDemoTests(unittest.TestCase):
+    def test_demo_matches_auditor(self):
+        from pathlib import Path
+        html = Path(__file__).with_name('interface.html').read_text(encoding='utf-8')
+        data = html.split("report={", 1)[1].split('};', 1)[0]
+        self.assertEqual(json.loads('{' + data + '}'), inspect(example(), 'Assets/Kit'))

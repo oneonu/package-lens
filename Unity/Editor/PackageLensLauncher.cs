@@ -65,6 +65,7 @@ namespace PackageLens
                     if (running != process) { EditorApplication.update -= poll; return; }
                     if (!url.IsCompleted && EditorApplication.timeSinceStartup < deadline) return;
                     EditorApplication.update -= poll;
+                    starting = false;
                     Uri address;
                     if (url.Status == System.Threading.Tasks.TaskStatus.RanToCompletion
                         && Uri.TryCreate(url.Result, UriKind.Absolute, out address)

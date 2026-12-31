@@ -33,7 +33,7 @@ code{font:14px/1.6 monospace;overflow-wrap:anywhere}article div{min-width:0}arti
 <footer><small>Files stay on this computer. Reports may contain private paths. Verify the import in a clean Unity project.</small></footer></main>
 <script>
 const el=id=>document.getElementById(id);
-let report, source, mode, version=0;
+let report, source, version=0;
 const labels={
 'external-path':['External path','Check whether this file is required or created at runtime.'],
 'external-guid':['External GUID','Check built-in resources and installed dependencies before adding files.'],
@@ -42,7 +42,7 @@ const labels={
 };
 function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
 function show(tab){
- mode=tab;
+
  for(const id of ['issues','assets'])el(id).setAttribute('aria-pressed',id===tab);
  const rows=el('rows');rows.replaceChildren();
  const data=tab==='issues'?report.findings:report.assets;
@@ -91,4 +91,43 @@ el('save').onclick=()=>{
  const link=node('a','');link.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
  link.download='package-lens-report.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 };
+// Opening this file directly gives a read-only tour with a known synthetic report.
+if(location.protocol==='file:'){
+ document.querySelector('header span').textContent='Offline demo';
+ document.querySelector('nav').hidden=true;
+ document.querySelector('nav').style.display='none';
+ document.querySelector('main p').textContent='Sample report only. Run python gui.py to review your own packages.';
+ report={
+  "assets": [
+    "Assets/Kit/Editor/Loader.cs",
+    "Assets/Kit/Glow.mat",
+    "Assets/Kit/Lamp.prefab",
+    "Assets/Scratch/Notes.txt"
+  ],
+  "findings": [
+    {
+      "asset": "Assets/Kit/Editor/Loader.cs",
+      "kind": "external-path",
+      "value": "Assets/Private/Level.unity"
+    },
+    {
+      "asset": "Assets/Kit/Lamp.prefab",
+      "kind": "external-guid",
+      "value": "cccccccccccccccccccccccccccccccc"
+    },
+    {
+      "asset": "Assets/Scratch/Notes.txt",
+      "kind": "outside-root",
+      "value": "Assets/Scratch/Notes.txt"
+    }
+  ]
+};
+ el('name').textContent='StudioKit.unitypackage';
+ el('count').textContent='4 assets · Allowed folder: Assets/Kit';
+ el('issues').textContent='Review (3)';
+ el('assets').textContent='All assets (4)';
+ el('save').disabled=false;
+ el('results').hidden=false;
+ show('issues');
+}
 </script></html>
