@@ -2,15 +2,31 @@
 
 [![Tests](https://github.com/oneonu/package-lens/actions/workflows/test.yml/badge.svg)](https://github.com/oneonu/package-lens/actions/workflows/test.yml) · [MIT license](LICENSE) · Python 3.10+ · [Community walkthrough](docs/community.md)
 
-**Catch missing references and unintended files before you share a Unity export.** Inspect classic `.unitypackage` archives locally, without importing them into a project or executing scripts inside the archive.
+**Share a reproducible Unity export warning without sharing your game.** Package Lens finds references in a classic `.unitypackage`, groups them by target, then generates two synthetic examples you can hand to another developer.
 
-[Download ZIP](https://github.com/oneonu/package-lens/archive/refs/heads/main.zip) · [Report an issue](https://github.com/oneonu/package-lens/issues) · [Command line](#command-line)
+[Download ZIP](https://github.com/oneonu/package-lens/archive/refs/heads/main.zip) · [Try the example](docs/community.md) · [Command line](#command-line)
 
-![Package Lens showing an external scene path, a GUID reference and an unexpected file](docs/review.png)
+### Two files point to one absent target
+
+In the built-in example, a material and a prefab reference the same external GUID. **Verify & download pair** runs Package Lens on two tiny archives before saving them. The second archive adds exactly one placeholder asset.
+
+| Generated example | Source files | Scanner findings |
+| --- | ---: | ---: |
+| `before.unitypackage` | 2 | 2 |
+| `after.unitypackage` | 2 | 0 |
+
+![Package Lens grouping two sources and verifying the change from two warnings to zero](docs/review.png)
+
+### What leaves the original report?
+
+The generator takes only a reference type and a count of distinct source assets. It creates fresh example text with fixed synthetic names and IDs. It never needs the original files, paths, GUIDs or project name. The ZIP includes the two examples, instructions and a small result summary. Review the type and count before sharing. **Full JSON contains the original paths and identifiers. Keep it private.**
+
+This models one warning pattern for the Package Lens scanner. Do not import the generated fixtures into Unity. A clean second scan does not establish that the real dependency is required or that a game is fixed. Exact C# path strings and external GUIDs are supported, up to 256 source files per group.
+
 
 ## Try it in a minute
 
-Extract the ZIP and open **interface.html** directly in a browser. This offline demo shows a real report from a synthetic four-asset export. Switch between **Review** and **All assets**, then export the JSON. No Python or Unity required for this tour.
+Extract the ZIP and open **interface.html** directly in a browser. This offline demo shows a real report from a synthetic four-asset export. Select a reference to see which assets share it. Run the local reviewer below to generate the ZIP. No Python or Unity required for this tour.
 
 ## Review your own package
 
@@ -23,7 +39,7 @@ Open a terminal in the extracted directory and run the appropriate command. The 
 
 1. Open the local link printed in the terminal if the browser did not open automatically.
 2. Enter an optional folder such as `Assets/Kit`, then choose a trusted export up to 128 MiB. Use **Scan again** after a folder change.
-3. Review findings and export JSON if needed. Stop the local server with Ctrl+C.
+3. Choose a group and click **Verify & download pair**. For a guided tour, start with **Try example**. Stop the local server with Ctrl+C.
 
 The browser sends the archive only to your local Python process on 127.0.0.1. The scanner uses a temporary copy and removes it after the scan. Reports may contain private paths. For multiple roots or larger exports use the CLI.
 
@@ -47,6 +63,18 @@ Expected output (exit 1 for review)
     1 assets, 1 items to review
 
 Here the scene is absent. Make the tool accept a scene chosen at runtime, or provide a redistributable example. Avoid adding private content to silence the warning.
+
+### Reproduce a reference warning
+
+    python replay.py demo.unitypackage
+    python replay.py demo.unitypackage --group 1 --out example.zip
+
+The first command lists local identifiers, largest groups first. The second creates a new ZIP and refuses to overwrite an existing file. Extract it and run the scanner on each fixture without a folder filter.
+
+    python package_lens.py before.unitypackage
+    python package_lens.py after.unitypackage
+
+For this single-source example, expect exit code 1 followed by 0.
 
 ### Scan a file
 
