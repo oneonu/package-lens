@@ -32,6 +32,10 @@ Omit the roots to inspect the full inventory without enforcing a directory polic
 
 This is a heuristic for trusted local exports. It cannot certify safe distribution, detect every secret, check licenses, resolve dynamic paths or prove a project compiles. It skips preview contents, treats case-only reference differences as matches and expects standard lowercase GUID directories and Assets paths. Other layouts may fail. Scan budget is 50,000 entries and 1 GiB of declared member data. Always test importing into an empty compatible project.
 
+## Development status
+
+Development is temporarily paused while we wait for our Codex usage limits to reset. We resume work as capacity becomes available, so updates may be irregular.
+
 ## Contributing
 
 Run python -m unittest -v. For bug reports include the Python and Unity versions, expected result and a minimal synthetic example. Never attach a private export or raw client paths. Fixes should include a regression test. First useful contribution opportunities include handling assembly definition references and distinguishing generated destinations from required inputs.
