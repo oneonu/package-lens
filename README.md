@@ -15,6 +15,19 @@ In the built-in example, a material and a prefab reference the same external GUI
 | `before.unitypackage` | 2 | 2 |
 | `after.unitypackage` | 2 | 0 |
 
+[Download the two scanner examples](https://github.com/oneonu/package-lens/raw/refs/heads/main/docs/sample-pair.zip) · [Tell us what happened](https://github.com/oneonu/package-lens/issues/new?template=export-feedback.yml)
+
+Extract the sample ZIP. Run `python gui.py` from the tool folder, leave **Allowed folder** blank and open each example in turn. Use Package Lens only. These files are scanner fixtures, unsuitable for Unity import.
+
+<details>
+<summary>See the result without installing anything</summary>
+
+Both synthetic sources refer to the same GUID. The first archive contains only those sources. The second includes a single file with the matching GUID. Adding that one placeholder clears both warnings.
+
+**What would you check next?** A real export may intentionally rely on an installed package. Check the recipient's dependencies before copying anything from your private project.
+
+</details>
+
 ![Package Lens grouping two sources and verifying the change from two warnings to zero](docs/review.png)
 
 ### What leaves the original report?
