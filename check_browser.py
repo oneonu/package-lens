@@ -1,5 +1,6 @@
 from playwright.sync_api import sync_playwright
 import json
+import zipfile
 from pathlib import Path
 from gui import make_server
 from test_package_lens import demo
@@ -15,17 +16,22 @@ with sync_playwright() as pw:
 
     p.click('#demo')
     p.wait_for_selector('article')
-    assert p.locator('article').count()==3
+    assert p.locator('article').count()==4
+    assert 'Glow.mat' in p.inner_text('#sources') and 'Lamp.prefab' in p.inner_text('#sources')
+    with p.expect_download() as pair:
+        p.click('#pair')
+    with zipfile.ZipFile(pair.value.path()) as z:
+        assert json.loads(z.read('result.json')) == dict(kind='external-guid',before=2,after=0)
     p.screenshot(path='review.png',full_page=True)
     p.click('#assets')
     assert p.locator('article').count()==4
 
     with p.expect_download() as d:p.click('#save')
-    assert len(json.loads(d.value.path().read_text())['findings'])==3
+    assert len(json.loads(d.value.path().read_text())['findings'])==4
     p.fill('#root','Assets')
     p.click('#run')
     p.wait_for_selector('article')
-    assert p.locator('article').count()==2
+    assert p.locator('article').count()==3
     p.set_input_files('#file',dict(name='tiny.unitypackage',mimeType='application/octet-stream',buffer=demo()))
     p.wait_for_selector('article')
     assert 'Private/Level.unity' in p.inner_text('#rows')
@@ -37,7 +43,7 @@ with sync_playwright() as pw:
     assert p.evaluate('document.body.scrollWidth')<=375
     p.goto(Path('interface.html').resolve().as_uri())
     p.wait_for_selector('article')
-    assert p.locator('article').count()==3
+    assert p.locator('article').count()==4
     assert not p.is_visible('#pick')
     p.click('#assets')
     assert p.locator('article').count()==4

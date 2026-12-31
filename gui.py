@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from package_lens import audit
+from replay import build_pair
 from examples import archive, sample
 
 MAX = 128 * 1024 * 1024
@@ -18,7 +19,7 @@ def example():
     return archive(sample('Assets/Kit/Editor/Loader.cs', b'const string p="Assets/Private/Level.unity";')
                    + sample('Assets/Kit/Lamp.prefab', b'm: {guid: ' + b'c'*32 + b'}', 'b'*32)
                    + sample('Assets/Scratch/Notes.txt', b'Work in progress', 'd'*32)
-                   + sample('Assets/Kit/Glow.mat', b'%YAML 1.1', 'e'*32))
+                   + sample('Assets/Kit/Glow.mat', b'%YAML 1.1\nm: {guid: ' + b'c'*32 + b'}', 'e'*32))
 
 
 def inspect(data, root):
@@ -56,12 +57,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_data(200, Path(__file__).with_name('interface.html').read_bytes(), 'text/html')
 
     def do_POST(self):
-        if not self.valid(['scan', 'demo']) or self.headers.get('Origin') != 'http://' + self.server.host:
+        if not self.valid(['scan', 'demo', 'pair']) or self.headers.get('Origin') != 'http://' + self.server.host:
             return self.send_error(403)
         try:
             size = int(self.headers.get('Content-Length', '-1'))
             if not 0 <= size <= MAX:
                 raise ValueError('Use the CLI for files over 128 MiB.')
+            if self.path.endswith('/pair'):
+                if size > 200:
+                    raise ValueError('Invalid request.')
+                spec = json.loads(self.rfile.read(size))
+                pair = build_pair(spec['kind'], spec['count'])
+                return self.send_data(200, pair, 'application/zip')
             data = example() if self.path.endswith('/demo') else self.rfile.read(size)
             result = inspect(data, unquote(self.headers.get('X-Root', '')))
         except Exception as exc:

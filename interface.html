@@ -21,15 +21,28 @@ strong{font-size:13px;background:#fff2da;color:#884514;padding:5px 10px;border-r
 code{font:14px/1.6 monospace;overflow-wrap:anywhere}article div{min-width:0}article small{display:block;margin-top:3px}
 #status{padding:0 20px 16px;color:#a33e19}#status:empty{display:none}footer{margin-bottom:28px}
 @media(max-width:680px){article{grid-template-columns:1fr}nav label{flex-basis:100%}.tabs{gap:0;padding:10px}header div{gap:8px}}
+#share{padding:18px 22px;background:#10213e;color:white}
+#share h2{margin:0;font-size:21px}#share small{color:#c3d6f1;display:block;margin:5px 0;overflow-wrap:anywhere}
+#share select{display:block;width:100%;font:14px monospace;border:0;border-radius:6px;padding:10px;margin:12px 0;background:white;color:#10213e}
+#share button{background:#80efd0;color:#10213e;border:0;margin:6px 0}
+#share #proof{color:#86efd1}
 </style>
-<header><div><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#80efd0" stroke-width="2.5"><path d="M3 9 15 3 27 9 15 15Z M3 9V22L15 29V15 M27 9V14"/><circle cx="23" cy="21" r="5"/><path d="M27 25 31 30"/></svg>Package Lens <small>v0.2.0</small><span>● Local session</span></div></header>
+<header><div><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#80efd0" stroke-width="2.5"><path d="M3 9 15 3 27 9 15 15Z M3 9V22L15 29V15 M27 9V14"/><circle cx="23" cy="21" r="5"/><path d="M27 25 31 30"/></svg>Package Lens <small>v0.3.0</small><span>● Local session</span></div></header>
 <main><h1>Review a Unity export</h1><p>Check what’s included and which references point outside the package.</p>
 <section><nav><button class="primary" id="pick">Choose .unitypackage</button><input id="file" type="file" accept=".unitypackage" hidden style="display:none">
 <label>Allowed folder · optional<input id="root" placeholder="Assets/Kit"></label>
 <button id="run" disabled>Scan again</button><button id="demo">Try example</button></nav>
 <div role="status" id="status"></div>
-<div class="line"><b id="name">No package selected</b><small id="count">Choose a trusted export or try the built-in example.</small><button id="save" disabled>↓ Export JSON</button></div></section>
-<section id="results" hidden><div class="tabs"><button id="issues">Review</button><button id="assets">All assets</button></div><div id="rows"></div></section>
+<div class="line"><b id="name">No package selected</b><small id="count">Choose a trusted export or try the built-in example.</small><button id="save" disabled>↓ Full JSON · private</button></div></section>
+<section id="share" hidden>
+<h2>Share a warning without sharing the project</h2>
+<small>Choose a reference. Download two scanner examples with and without a placeholder target. Keep them out of Unity.</small>
+<select id="target" aria-label="Reference to reproduce"></select>
+<small id="sources"></small>
+<button id="pair">Verify &amp; download pair</button>
+<small role="status" id="proof"></small>
+</section>
+<section id="results"  hidden><div class="tabs"><button id="issues">Review</button><button id="assets">All assets</button></div><div id="rows"></div></section>
 <footer><small>Files stay on this computer. Reports may contain private paths. Verify the import in a clean Unity project.</small></footer></main>
 <script>
 const el=id=>document.getElementById(id);
@@ -63,7 +76,51 @@ function show(tab){
  }
  if(!data.length)rows.append(node('article','No findings.'));else page()
 }
+function renderGroups(){
+ const bucket=new Map();
+ for(const f of report.findings){
+   if(!['external-path','external-guid'].includes(f.kind))continue;
+   const key=JSON.stringify([f.kind,f.value]);
+   if(!bucket.has(key))bucket.set(key,{kind:f.kind,value:f.value,files:new Set()});
+   bucket.get(key).files.add(f.asset);
+ }
+ const groups=[...bucket.values()].sort((a,b)=>b.files.size-a.files.size);
+ const select=el('target');
+ el('share').hidden=!groups.length;
+ select.replaceChildren();
+ if(!groups.length)return;
+ groups.forEach((g,i)=>select.add(new Option(labels[g.kind][0]+' · '+g.files.size+' sources · '+g.value,i)));
+ const update=()=>{
+   const group=groups[select.selectedIndex];
+   const count=group.files.size;
+   const offline=location.protocol==='file:';
+   el('sources').textContent=[...group.files].slice(0,5).join('  ·  ')+(count>5?' …':'');
+   el('pair').disabled=count>256||offline;
+   el('proof').textContent=offline?'Run python gui.py to generate a pair.':count>256?'Limit: 256 source files.':'Only the reference type and source count go into the generator.';
+   el('pair').onclick=async()=>{
+     const current=version;
+     select.disabled=el('pair').disabled=true;
+     el('proof').textContent='Checking both examples…';
+     try{
+       const response=await fetch('pair',{method:'POST',body:JSON.stringify({kind:group.kind,count})});
+       if(!response.ok)throw Error('Generation failed');
+       const data=await response.blob();
+       if(version!==current)return;
+       const link=node('a','');link.href=URL.createObjectURL(data);
+       link.download='package-lens-replay.zip';link.click();
+       setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+       el('proof').textContent='Verified by Package Lens: '+count+' → 0 warnings in the synthetic pair.';
+     }catch(e){if(version===current)el('proof').textContent='Could not verify the examples. Check the local server.'}
+     finally{if(version===current)select.disabled=el('pair').disabled=false}
+   };
+ };
+ select.disabled=false;
+ select.onchange=update;
+ update();
+}
+
 function reset(){
+ el('share').hidden=true;
  version++;el('results').hidden=true;el('save').disabled=true;el('count').textContent='';
  el('status').textContent='';report=null;
 }
@@ -78,7 +135,7 @@ async function scan(file){
  if(!response.ok)throw Error(data.error||'Unable to scan.');
  report=data;el('count').textContent=data.assets.length+' assets · '+data.findings.length+' to review';
  el('issues').textContent='Review ('+data.findings.length+')';el('assets').textContent='All assets ('+data.assets.length+')';
- el('results').hidden=false;el('save').disabled=false;show('issues')
+ el('results').hidden=false;el('save').disabled=false;renderGroups();show('issues')
  }catch(e){if(id===version){el('count').textContent='Scan failed';el('status').textContent=e.message}}
 }
 el('pick').onclick=()=>el('file').click();
@@ -111,6 +168,11 @@ if(location.protocol==='file:'){
       "value": "Assets/Private/Level.unity"
     },
     {
+      "asset": "Assets/Kit/Glow.mat",
+      "kind": "external-guid",
+      "value": "cccccccccccccccccccccccccccccccc"
+    },
+    {
       "asset": "Assets/Kit/Lamp.prefab",
       "kind": "external-guid",
       "value": "cccccccccccccccccccccccccccccccc"
@@ -124,10 +186,10 @@ if(location.protocol==='file:'){
 };
  el('name').textContent='StudioKit.unitypackage';
  el('count').textContent='4 assets · Allowed folder: Assets/Kit';
- el('issues').textContent='Review (3)';
+ el('issues').textContent='Review (4)';
  el('assets').textContent='All assets (4)';
  el('save').disabled=false;
  el('results').hidden=false;
- show('issues');
+ renderGroups();show('issues');
 }
 </script></html>

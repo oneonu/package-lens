@@ -8,7 +8,7 @@ from gui import example, inspect, make_server
 
 class GuiTests(unittest.TestCase):
     def test_scopes(self):
-        self.assertEqual(len(inspect(example(), '')['findings']), 2)
+        self.assertEqual(len(inspect(example(), '')['findings']), 3)
         with self.assertRaises(ValueError):
             inspect(example(), 'Assets/../Other')
 
@@ -32,7 +32,7 @@ class GuiTests(unittest.TestCase):
                 self.assertEqual(post(origin, b'broken')[0], 400)
                 status, payload = post(origin, example())
                 self.assertEqual(status, 200)
-                self.assertEqual(len(json.loads(payload)['findings']), 3)
+                self.assertEqual(len(json.loads(payload)['findings']), 4)
             finally:
                 server.shutdown()
                 thread.join()
