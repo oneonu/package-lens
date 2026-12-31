@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Package Lens · Unity export review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#182844;font:15px/1.5 system-ui,sans-serif}
+header{background:#10213e;color:white}main,header div{width:min(1080px,92%);margin:auto}
+header div,nav,.line{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header div{padding:18px 0;font-weight:700;font-size:20px}small{font-size:13px;font-weight:500;color:#536783}
+header small{color:#bdcee7}header span{margin-left:auto;color:#80efd0;font-size:13px}
+h1{font-size:clamp(28px,4vw,39px);letter-spacing:-1.5px;margin:32px 0 2px}p{margin:0 0 20px;color:#516581}
+button,input{font:inherit;border:1px solid #c8d3e2;border-radius:8px;padding:10px 15px;background:white;color:inherit;max-width:100%}
+button{cursor:pointer;font-weight:600}button:hover{border-color:#2464d9}button:disabled{opacity:.5;cursor:default}
+.primary{background:#205bd7;color:white;border-color:#205bd7}
+section{background:white;border:1px solid #dbe2ec;border-radius:14px;margin:18px 0;overflow:hidden}
+nav{padding:20px;align-items:end}label{flex:1;min-width:175px;font-size:13px;font-weight:600}input{display:block;width:100%;margin-top:5px;font-weight:400;font-size:15px}
+.line{padding:16px 20px;background:#f9fbfe;border-top:1px solid #e1e6ef}
+.line b{overflow-wrap:anywhere}#save{margin-left:auto}
+.tabs{display:flex;gap:8px;padding:16px 20px;flex-wrap:wrap}.tabs button{border:0;color:#516581}.tabs [aria-pressed=true]{color:#164bc4;background:#e8efff}
+article{border-top:1px solid #e1e6ef;padding:18px 22px;display:grid;grid-template-columns:185px 1fr;gap:12px;align-items:start}
+strong{font-size:13px;background:#fff2da;color:#884514;padding:5px 10px;border-radius:6px;justify-self:start}
+code{font:14px/1.6 monospace;overflow-wrap:anywhere}article div{min-width:0}article small{display:block;margin-top:3px}
+#status{padding:0 20px 16px;color:#a33e19}#status:empty{display:none}footer{margin-bottom:28px}
+@media(max-width:680px){article{grid-template-columns:1fr}nav label{flex-basis:100%}.tabs{gap:0;padding:10px}header div{gap:8px}}
+</style>
+<header><div><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="#80efd0" stroke-width="2.5"><path d="M3 9 15 3 27 9 15 15Z M3 9V22L15 29V15 M27 9V14"/><circle cx="23" cy="21" r="5"/><path d="M27 25 31 30"/></svg>Package Lens <small>v0.2.0</small><span>● Local session</span></div></header>
+<main><h1>Review a Unity export</h1><p>Check what’s included and which references point outside the package.</p>
+<section><nav><button class="primary" id="pick">Choose .unitypackage</button><input id="file" type="file" accept=".unitypackage" hidden style="display:none">
+<label>Allowed folder · optional<input id="root" placeholder="Assets/Kit"></label>
+<button id="run" disabled>Scan again</button><button id="demo">Try example</button></nav>
+<div role="status" id="status"></div>
+<div class="line"><b id="name">No package selected</b><small id="count">Choose a trusted export or try the built-in example.</small><button id="save" disabled>↓ Export JSON</button></div></section>
+<section id="results" hidden><div class="tabs"><button id="issues">Review</button><button id="assets">All assets</button></div><div id="rows"></div></section>
+<footer><small>Files stay on this computer. Reports may contain private paths. Verify the import in a clean Unity project.</small></footer></main>
+<script>
+const el=id=>document.getElementById(id);
+let report, source, mode, version=0;
+const labels={
+'external-path':['External path','Check whether this file is required or created at runtime.'],
+'external-guid':['External GUID','Check built-in resources and installed dependencies before adding files.'],
+'outside-root':['Outside folder','Confirm this file belongs in the shared export.'],
+'unscanned':['Manual review','Inspect this asset separately.']
+};
+function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
+function show(tab){
+ mode=tab;
+ for(const id of ['issues','assets'])el(id).setAttribute('aria-pressed',id===tab);
+ const rows=el('rows');rows.replaceChildren();
+ const data=tab==='issues'?report.findings:report.assets;
+ let i=0;
+ function page(){
+ const end=Math.min(i+100,data.length);
+ for(;i<end;i++){
+ const entry=data[i], row=node('article',''),detail=node('div','');
+ if(tab==='issues'){
+ const [label,tip]=labels[entry.kind];
+ row.append(node('strong',label));detail.append(node('code',entry.asset));
+ if(entry.asset!==entry.value)detail.append(node('small','→ '+entry.value));
+ detail.append(node('small',tip));
+ }else{row.append(node('small','Asset '+(i+1)));detail.append(node('code',entry))}
+ row.append(detail);rows.append(row);
+ }
+ if(i<data.length){const more=node('button','Show more');more.onclick=()=>{more.remove();page()};rows.append(more)}
+ }
+ if(!data.length)rows.append(node('article','No findings.'));else page()
+}
+function reset(){
+ version++;el('results').hidden=true;el('save').disabled=true;el('count').textContent='';
+ el('status').textContent='';report=null;
+}
+async function scan(file){
+ reset();source=file;const id=version;
+ el('name').textContent=file?file.name:'Example · StudioKit.unitypackage';
+ el('run').disabled=false;el('count').textContent='Scanning…';
+ try{
+ if(file&&file.size>128*1024*1024)throw Error('Use the CLI for files over 128 MiB.');
+ const response=await fetch(file?'scan':'demo',{method:'POST',headers:{'X-Root':encodeURIComponent(el('root').value)},body:file||null});
+ const data=await response.json();if(id!==version)return;
+ if(!response.ok)throw Error(data.error||'Unable to scan.');
+ report=data;el('count').textContent=data.assets.length+' assets · '+data.findings.length+' to review';
+ el('issues').textContent='Review ('+data.findings.length+')';el('assets').textContent='All assets ('+data.assets.length+')';
+ el('results').hidden=false;el('save').disabled=false;show('issues')
+ }catch(e){if(id===version){el('count').textContent='Scan failed';el('status').textContent=e.message}}
+}
+el('pick').onclick=()=>el('file').click();
+el('file').onchange=e=>{if(e.target.files.length)scan(e.target.files[0]);e.target.value=''};
+el('demo').onclick=()=>{el('root').value='Assets/Kit';scan(null)};
+el('run').onclick=()=>scan(source);
+el('root').oninput=()=>{reset();if(source!==undefined)el('count').textContent='Scan again to apply changes.'};
+for(const id of ['issues','assets'])el(id).onclick=()=>show(id);
+el('save').onclick=()=>{
+ const link=node('a','');link.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+ link.download='package-lens-report.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+};
+</script></html>
