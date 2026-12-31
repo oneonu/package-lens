@@ -6,7 +6,7 @@ import threading
 server = make_server()
 threading.Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as pw:
- b=pw.chromium.launch()
+ b=pw.chromium.launch(channel='chrome')
  p=b.new_page(viewport={'width':1200,'height':910})
  p.set_default_timeout(4000)
  p.on('pageerror',lambda e: print(e))

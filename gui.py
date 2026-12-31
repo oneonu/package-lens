@@ -1,6 +1,7 @@
 """Loopback-only interface for the Package Lens auditor."""
 import json
 import secrets
+import sys
 import tempfile
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -81,7 +82,8 @@ def serve():
         url = 'http://' + server.host + server.prefix
         print(url, flush=True)
         print('Press Ctrl+C to stop Package Lens.')
-        webbrowser.open(url)
+        if '--editor' not in sys.argv:
+            webbrowser.open(url)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
